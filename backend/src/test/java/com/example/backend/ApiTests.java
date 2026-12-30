@@ -188,11 +188,47 @@ class ApiTests {
 
         mvc.perform(get("/api/customers/" + an + "/invoices").param("overdue", "true"))
                 .andExpect(jsonPath("$.page.items[*].id", contains(late, later)))
-                .andExpect(jsonPath("$.page.items[*].overdueDays", contains(1, 40)));
+                .andExpect(jsonPath("$.page.items[*].daysLeft", contains(-1, -40)));
         mvc.perform(get("/api/dashboard"))
                 .andExpect(jsonPath("$.overdue.count").value(2))
                 .andExpect(jsonPath("$.overdue.total").value(500.0))
                 .andExpect(jsonPath("$.overdue.longest[*].id", contains(later, late)));
+    }
+
+    @Test
+    void dueDate() throws Exception {
+        int an = customer("An");
+        String url = "/api/customers/" + an + "/invoices";
+        LocalDate today = LocalDate.now();
+        String body = "{\"total\":70,\"payment\":\"Cash\",\"status\":\"%s\",\"created\":\"%s\"%s}";
+        String due = ",\"dueDate\":\"%s\"";
+
+        // Không chọn hạn thì mặc định 7 ngày
+        int id = create(url, body.formatted("Sent", today, ""));
+        mvc.perform(get(url))
+                .andExpect(jsonPath("$.page.items[0].dueDate").value(today.plusDays(7).toString()))
+                .andExpect(jsonPath("$.page.items[0].daysLeft").value(7));
+
+        // Đổi hạn; lần sửa sau không gửi hạn thì giữ nguyên, thu tiền rồi thì không đếm ngày nữa
+        mvc.perform(put(url + "/" + id).contentType(MediaType.APPLICATION_JSON)
+                        .content(body.formatted("Sent", today.minusDays(20), due.formatted(today.minusDays(2)))))
+                .andExpect(jsonPath("$.daysLeft").value(-2));
+        mvc.perform(get("/api/dashboard")).andExpect(jsonPath("$.overdue.longest[0].days").value(2));
+        mvc.perform(put(url + "/" + id).contentType(MediaType.APPLICATION_JSON)
+                        .content(body.formatted("Paid", today.minusDays(20), "")))
+                .andExpect(jsonPath("$.dueDate").value(today.minusDays(2).toString()))
+                .andExpect(jsonPath("$.daysLeft").isEmpty());
+
+        mvc.perform(post(url).contentType(MediaType.APPLICATION_JSON)
+                        .content(body.formatted("Sent", today, due.formatted(today.minusDays(1)))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Hạn thanh toán không được trước ngày tạo"));
+        mvc.perform(post(url).contentType(MediaType.APPLICATION_JSON)
+                        .content(body.formatted("Sent", today.plusDays(1), "")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Ngày tạo không được ở tương lai"));
+
+        mvc.perform(delete("/api/customers/" + an)).andExpect(status().isNoContent());
     }
 
     @Test

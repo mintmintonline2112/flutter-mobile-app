@@ -13,6 +13,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OrderColumn;
+import jakarta.persistence.PrimaryKeyJoinColumn;
+import jakarta.persistence.SecondaryTable;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -23,9 +25,10 @@ import org.hibernate.annotations.BatchSize;
 
 @Entity
 @Table(name = "invoice")
+@SecondaryTable(name = "invoice_due", pkJoinColumns = @PrimaryKeyJoinColumn(name = "invoice_id"))
 public class Invoice {
 
-    /** Khách có 7 ngày để thanh toán, tính từ ngày tạo hóa đơn. */
+    /** Hạn mặc định khi hóa đơn không chọn hạn riêng, tính từ ngày tạo. */
     private static final int PAYMENT_DAYS = 7;
 
     @Id
@@ -45,6 +48,10 @@ public class Invoice {
     @Column(nullable = false)
     private LocalDate created;
 
+    /** Nằm ở bảng riêng để giữ nguyên bảng invoice của đề; null là dùng hạn mặc định. */
+    @Column(name = "due_date", table = "invoice_due")
+    private LocalDate dueDate;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "customer_id", nullable = false)
     private Customer customer;
@@ -55,12 +62,23 @@ public class Invoice {
     @BatchSize(size = 100) // lấy sản phẩm của cả trang hóa đơn trong một câu truy vấn
     private List<InvoiceItem> items = new ArrayList<>();
 
+    public LocalDate getDueDate() {
+        return dueDate != null ? dueDate : created.plusDays(PAYMENT_DAYS);
+    }
+
+    public void setDueDate(LocalDate dueDate) {
+        this.dueDate = dueDate;
+    }
+
+    /** Số ngày còn lại tới hạn, số âm là đã trễ; null nếu không phải chờ thu tiền. */
+    public Long daysLeft(LocalDate today) {
+        return status == InvoiceStatus.Sent ? ChronoUnit.DAYS.between(today, getDueDate()) : null;
+    }
+
     /** Số ngày quá hạn thanh toán; 0 nếu chưa quá hạn hoặc không phải chờ thu tiền. */
     public long overdueDays(LocalDate today) {
-        if (status != InvoiceStatus.Sent) {
-            return 0;
-        }
-        return Math.max(0, ChronoUnit.DAYS.between(created.plusDays(PAYMENT_DAYS), today));
+        Long daysLeft = daysLeft(today);
+        return daysLeft == null ? 0 : Math.max(0, -daysLeft);
     }
 
     public List<InvoiceItem> getItems() {

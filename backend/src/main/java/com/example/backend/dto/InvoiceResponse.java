@@ -7,5 +7,5 @@ import java.util.List;
 
 public record InvoiceResponse(
         Integer id, BigDecimal total, String payment, InvoiceStatus status, LocalDate created,
-        long overdueDays, List<InvoiceItemDto> items) {
+        LocalDate dueDate, Long daysLeft, List<InvoiceItemDto> items) {
 }

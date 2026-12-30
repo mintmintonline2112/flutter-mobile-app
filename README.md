@@ -1,7 +1,7 @@
 # Quản lý khách hàng và hóa đơn (Spring Web API + Flutter)
 
 - `database/FlutterDB.sql`: tạo database, bảng và dữ liệu mẫu
-- `database/NangCap.sql`: thêm bảng sản phẩm trong hóa đơn và bảng đăng nhập (kèm tài khoản demo), không sửa hai bảng của đề
+- `database/NangCap.sql`: thêm bảng sản phẩm trong hóa đơn, bảng hạn thanh toán và bảng đăng nhập (kèm tài khoản demo), không sửa hai bảng của đề
 - `database/DuLieuMau.sql`: thêm dữ liệu mẫu cho trang Tổng quan (không bắt buộc, chạy một lần)
 - `backend/`: Spring Boot, chạy ở cổng 8080
 - `frontend/`: Flutter, chạy trên web và Android
@@ -9,7 +9,7 @@
 ## Cách chạy
 
 1. Bật MySQL/MariaDB trong Laragon. Trên máy mới, chạy file `database/FlutterDB.sql` một lần (bằng HeidiSQL).
-   Sau đó chạy `database/NangCap.sql`; thiếu file này thì backend không khởi động được.
+   Sau đó chạy `database/NangCap.sql`; thiếu file này thì backend không khởi động được. Cập nhật code mới thì chạy lại file này, dữ liệu cũ vẫn giữ nguyên.
    Tài khoản database nằm trong `backend/src/main/resources/application.properties` (mặc định `root`, không mật khẩu).
 2. Mở terminal thứ nhất (cần JDK 25):
 
@@ -88,7 +88,7 @@ Danh sách trả về từng trang: `page` tính từ 0, `size` mặc định 20
 | GET | `/api/customers?name=&page=&size=` | Danh sách, tìm theo tên |
 | POST | `/api/customers` | Thêm khách hàng |
 | GET, PUT, DELETE | `/api/customers/{id}` | Xem, sửa, xóa khách hàng |
-| GET | `/api/customers/{id}/invoices?status=&payment=&total=&from=&to=&overdue=&page=&size=` | Hóa đơn mới nhất trước, lọc được nhiều điều kiện cùng lúc. Quá hạn: `Sent` và đã quá 7 ngày kể từ ngày tạo |
+| GET | `/api/customers/{id}/invoices?status=&payment=&total=&from=&to=&overdue=&page=&size=` | Hóa đơn mới nhất trước, lọc được nhiều điều kiện cùng lúc. Quá hạn: `Sent` và đã qua `dueDate` (mặc định 7 ngày sau ngày tạo) |
 | GET | `/api/customers/{id}/invoices/summary` | Số hóa đơn và tổng tiền |
 | POST | `/api/customers/{id}/invoices` | Thêm hóa đơn; có `items` thì tổng tiền tự cộng |
 | PUT, DELETE | `/api/customers/{id}/invoices/{invoiceId}` | Sửa, xóa hóa đơn |

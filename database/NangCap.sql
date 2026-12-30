@@ -1,4 +1,4 @@
--- Bảng cho các tính năng làm thêm: chi tiết sản phẩm trong hóa đơn và đăng nhập.
+-- Bảng cho các tính năng làm thêm: chi tiết sản phẩm, hạn thanh toán và đăng nhập.
 -- Chạy sau FlutterDB.sql. Không sửa hai bảng của đề, chạy lại nhiều lần cũng không sao.
 USE FlutterDB;
 
@@ -10,6 +10,14 @@ CREATE TABLE IF NOT EXISTS invoice_item (
     unit_price DECIMAL(15, 2) NOT NULL,
     PRIMARY KEY (invoice_id, line_no),
     CONSTRAINT fk_item_invoice FOREIGN KEY (invoice_id)
+        REFERENCES invoice (id) ON DELETE CASCADE
+);
+
+-- Hóa đơn không có dòng ở đây thì hạn mặc định là 7 ngày sau ngày tạo
+CREATE TABLE IF NOT EXISTS invoice_due (
+    invoice_id INT PRIMARY KEY,
+    due_date   DATE,
+    CONSTRAINT fk_due_invoice FOREIGN KEY (invoice_id)
         REFERENCES invoice (id) ON DELETE CASCADE
 );
 

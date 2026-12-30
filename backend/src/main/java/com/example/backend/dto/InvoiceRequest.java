@@ -28,6 +28,9 @@ public record InvoiceRequest(
         @NotNull(message = "Ngày tạo không được để trống")
         LocalDate created,
 
+        /** Hạn thanh toán; null là giữ nguyên hạn đang có. */
+        LocalDate dueDate,
+
         /** Có sản phẩm thì server tự cộng tổng tiền; null là giữ nguyên sản phẩm đang có. */
         @Valid
         @Size(max = 100, message = "Tối đa 100 sản phẩm")

@@ -97,7 +97,7 @@ public class DashboardService {
         LocalDate today = LocalDate.now();
         List<Invoice> late = all.stream()
                 .filter(invoice -> invoice.overdueDays(today) > 0)
-                .sorted(Comparator.comparing(Invoice::getCreated).thenComparing(Invoice::getId))
+                .sorted(Comparator.comparing(Invoice::getDueDate).thenComparing(Invoice::getId))
                 .toList();
         List<OverdueInvoice> longest = late.stream()
                 .limit(TOP)

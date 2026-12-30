@@ -9,13 +9,13 @@ import '../../core/widgets/load_view.dart';
 import '../../core/widgets/page_bar.dart';
 import '../../core/widgets/stat_cards.dart';
 import '../customers/customer_repository.dart';
+import 'due_badge.dart';
 import 'invoice.dart';
 import 'invoice_detail.dart';
 import 'invoice_form.dart';
 import 'invoice_repository.dart';
 import 'invoice_search_bar.dart';
 import 'invoices_view_model.dart';
-import 'overdue_badge.dart';
 import 'status_menu.dart';
 
 class InvoicesPage extends StatefulWidget {
@@ -76,7 +76,7 @@ class _InvoicesPageState extends State<InvoicesPage> {
     runSpacing: 6,
     children: [
       StatusMenu(status: invoice.status, onChanged: (status) => _changeStatus(invoice, status)),
-      if (invoice.overdueDays > 0) OverdueBadge(invoice.overdueDays),
+      if (invoice.daysLeft case final days?) DueBadge(days),
     ],
   );
 
@@ -135,6 +135,7 @@ class _InvoicesPageState extends State<InvoicesPage> {
                     spacing: 6,
                     children: [
                       Text('#${i.id} · ${i.created.asDate} · ${i.payment}'),
+                      if (i.daysLeft != null) Text('Hạn thanh toán ${i.dueDate.asDate}'),
                       if (i.items.isNotEmpty) Text('${i.items.length} sản phẩm'),
                       _buildStatus(i),
                     ],
@@ -143,6 +144,10 @@ class _InvoicesPageState extends State<InvoicesPage> {
                 columns: [
                   AppColumn('Mã', (i) => Text('#${i.id}')),
                   AppColumn('Ngày tạo', (i) => Text(i.created.asDate)),
+                  AppColumn(
+                    'Hạn thanh toán',
+                    (i) => Text(i.daysLeft == null ? '–' : i.dueDate.asDate),
+                  ),
                   AppColumn('Thanh toán', (i) => Text(i.payment)),
                   AppColumn('Trạng thái', (i) => _buildStatus(i)),
                   AppColumn(

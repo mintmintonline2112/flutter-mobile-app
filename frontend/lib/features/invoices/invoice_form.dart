@@ -26,13 +26,16 @@ class _InvoiceFormState extends State<InvoiceForm> {
     if (_payment case final payment? when !paymentMethods.contains(payment)) payment,
   ];
   late InvoiceStatus _status = widget.invoice?.status ?? .sent;
-  late DateTime _created = widget.invoice?.created ?? .now();
+  late DateTime _created = widget.invoice?.created ?? DateUtils.dateOnly(.now());
+  late DateTime _dueDate = widget.invoice?.dueDate ?? defaultDueDate(_created);
   late final _createdText = TextEditingController(text: _created.asDate);
+  late final _dueText = TextEditingController(text: _dueDate.asDate);
 
   @override
   void dispose() {
     _total.dispose();
     _createdText.dispose();
+    _dueText.dispose();
     for (final item in _items) {
       item.dispose();
     }
@@ -49,16 +52,36 @@ class _InvoiceFormState extends State<InvoiceForm> {
     );
   }
 
-  Future<void> _pickDate() async {
+  Future<void> _pickCreated() async {
+    final today = DateUtils.dateOnly(.now());
     final date = await showDatePicker(
       context: context,
       initialDate: _created,
       firstDate: DateTime(1900),
-      lastDate: DateTime(2100),
+      // Không tạo hóa đơn cho ngày mai; hóa đơn cũ lỡ có ngày tương lai vẫn mở được
+      lastDate: _created.isAfter(today) ? _created : today,
     );
     if (date == null || !mounted) return;
+    // Hạn đang để mặc định thì dời theo ngày tạo, hạn tự chọn thì giữ nguyên
+    final followsCreated = _dueDate == defaultDueDate(_created);
     _created = date;
     _createdText.text = date.asDate;
+    if (followsCreated) _setDueDate(defaultDueDate(date));
+  }
+
+  Future<void> _pickDueDate() async {
+    final date = await showDatePicker(
+      context: context,
+      initialDate: _dueDate.isBefore(_created) ? _created : _dueDate,
+      firstDate: _created,
+      lastDate: DateTime(2100),
+    );
+    if (date != null && mounted) _setDueDate(date);
+  }
+
+  void _setDueDate(DateTime date) {
+    _dueDate = date;
+    _dueText.text = date.asDate;
   }
 
   Future<void> _save() => widget.onSave(
@@ -68,6 +91,7 @@ class _InvoiceFormState extends State<InvoiceForm> {
       payment: _payment!,
       status: _status,
       created: _created,
+      dueDate: _dueDate,
       items: [for (final item in _items) item.toItem()],
     ),
   );
@@ -129,11 +153,22 @@ class _InvoiceFormState extends State<InvoiceForm> {
       TextFormField(
         controller: _createdText,
         readOnly: true,
-        onTap: _pickDate,
+        onTap: _pickCreated,
         decoration: const InputDecoration(
           labelText: 'Ngày tạo',
           suffixIcon: Icon(Icons.calendar_today),
         ),
+      ),
+      TextFormField(
+        controller: _dueText,
+        readOnly: true,
+        onTap: _pickDueDate,
+        decoration: const InputDecoration(
+          labelText: 'Hạn thanh toán',
+          suffixIcon: Icon(Icons.event_available),
+        ),
+        validator: (_) =>
+            _dueDate.isBefore(_created) ? 'Hạn thanh toán không được trước ngày tạo' : null,
       ),
     ],
   );

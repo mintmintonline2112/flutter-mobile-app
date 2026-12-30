@@ -92,6 +92,14 @@ public class InvoiceService {
         if (request.itemsTotal().compareTo(MAX_TOTAL) >= 0) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Tổng tiền quá lớn");
         }
+        LocalDate created = request.created();
+        // Hóa đơn cũ lỡ có ngày tương lai vẫn sửa được phần khác
+        if (created.isAfter(LocalDate.now()) && !created.equals(invoice.getCreated())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Ngày tạo không được ở tương lai");
+        }
+        if (request.dueDate() != null && request.dueDate().isBefore(created)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Hạn thanh toán không được trước ngày tạo");
+        }
         return InvoiceMapper.toResponse(invoices.save(InvoiceMapper.apply(request, invoice)));
     }
 }

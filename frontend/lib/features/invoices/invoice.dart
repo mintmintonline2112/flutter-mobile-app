@@ -44,6 +44,9 @@ class InvoiceItem {
   Json toJson() => {'name': name, 'quantity': quantity, 'unitPrice': unitPrice};
 }
 
+/// Hạn thanh toán mặc định: 7 ngày sau ngày tạo.
+DateTime defaultDueDate(DateTime created) => DateTime(created.year, created.month, created.day + 7);
+
 class Invoice {
   const Invoice({
     this.id,
@@ -51,7 +54,8 @@ class Invoice {
     required this.payment,
     required this.status,
     required this.created,
-    this.overdueDays = 0,
+    required this.dueDate,
+    this.daysLeft,
     this.items = const [],
   });
 
@@ -61,7 +65,8 @@ class Invoice {
       payment = json['payment'] as String,
       status = .parse(json['status'] as String),
       created = .parse(json['created'] as String),
-      overdueDays = json['overdueDays'] as int,
+      dueDate = .parse(json['dueDate'] as String),
+      daysLeft = json['daysLeft'] as int?,
       items = (json['items'] as List).cast<Json>().map(InvoiceItem.fromJson).toList();
 
   final int? id;
@@ -70,8 +75,11 @@ class Invoice {
   final InvoiceStatus status;
   final DateTime created;
 
-  /// Số ngày quá hạn thanh toán do server tính; 0 là chưa quá hạn.
-  final int overdueDays;
+  /// Hạn thanh toán.
+  final DateTime dueDate;
+
+  /// Số ngày còn lại tới hạn do server tính, số âm là đã trễ; null là không phải chờ thu tiền.
+  final int? daysLeft;
 
   /// Có sản phẩm thì server tự cộng thành tổng tiền.
   final List<InvoiceItem> items;
@@ -82,6 +90,7 @@ class Invoice {
     payment: payment,
     status: status,
     created: created,
+    dueDate: dueDate,
     items: items,
   );
 
@@ -90,6 +99,7 @@ class Invoice {
     'payment': payment,
     'status': status.value,
     'created': created.asIsoDate,
+    'dueDate': dueDate.asIsoDate,
     'items': [for (final item in items) item.toJson()],
   };
 }

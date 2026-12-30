@@ -9,7 +9,7 @@ import '../../core/widgets/app_page.dart';
 import '../../core/widgets/bar_chart.dart';
 import '../../core/widgets/load_view.dart';
 import '../../core/widgets/stat_cards.dart';
-import '../invoices/overdue_badge.dart';
+import '../invoices/due_badge.dart';
 import 'dashboard.dart';
 import 'dashboard_view_model.dart';
 
@@ -96,7 +96,7 @@ class _DashboardPageState extends State<DashboardPage> {
                   ListTile(
                     contentPadding: .zero,
                     title: Text(invoice.customerName, style: const TextStyle(fontWeight: .w600)),
-                    subtitle: Align(alignment: .centerLeft, child: OverdueBadge(invoice.days)),
+                    subtitle: Align(alignment: .centerLeft, child: DueBadge(-invoice.days)),
                     trailing: Text(
                       invoice.total.asMoney,
                       style: Theme.of(context).textTheme.titleSmall,

@@ -17,7 +17,7 @@ public final class InvoiceMapper {
         return new InvoiceResponse(
                 invoice.getId(), invoice.getTotal(), invoice.getPayment(),
                 invoice.getStatus(), invoice.getCreated(),
-                invoice.overdueDays(LocalDate.now()),
+                invoice.getDueDate(), invoice.daysLeft(LocalDate.now()),
                 invoice.getItems().stream()
                         .map(item -> new InvoiceItemDto(item.name(), item.quantity(), item.unitPrice()))
                         .toList());
@@ -35,6 +35,9 @@ public final class InvoiceMapper {
         invoice.setPayment(request.payment().strip());
         invoice.setStatus(request.status());
         invoice.setCreated(request.created());
+        if (request.dueDate() != null) {
+            invoice.setDueDate(request.dueDate());
+        }
         return invoice;
     }
 }

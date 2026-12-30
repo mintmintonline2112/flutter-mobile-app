@@ -6,6 +6,9 @@ import 'package:frontend/core/api/api_client.dart';
 import 'package:frontend/core/api/session.dart';
 import 'package:frontend/core/theme.dart';
 import 'package:frontend/core/utils/formatters.dart';
+import 'package:frontend/features/invoices/due_badge.dart';
+import 'package:frontend/features/invoices/invoice.dart';
+import 'package:frontend/features/invoices/invoice_form.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
@@ -85,7 +88,8 @@ void main() {
               'payment': 'Thẻ',
               'status': 'Sent',
               'created': '2026-12-01',
-              'overdueDays': 40,
+              'dueDate': '2026-12-08',
+              'daysLeft': -40,
               'items': [
                 {'name': 'Áo thun', 'quantity': 3, 'unitPrice': 500},
               ],
@@ -146,6 +150,10 @@ void main() {
     expect(post.url.path, '/api/customers/1/invoices');
     expect(jsonDecode(post.body), containsPair('total', 250000));
     expect(jsonDecode(post.body), containsPair('payment', 'Chuyển khoản'));
+    expect(
+      jsonDecode(post.body),
+      containsPair('dueDate', defaultDueDate(DateTime.now()).asIsoDate),
+    );
 
     await tester.tap(find.byTooltip('Đổi trạng thái'));
     await tester.pumpAndSettle();
@@ -154,7 +162,8 @@ void main() {
     final put = requests.singleWhere((r) => r.method == 'PUT');
     expect(put.url.path, '/api/customers/1/invoices/7');
     expect(jsonDecode(put.body), containsPair('status', 'Canceled'));
-    // Đổi trạng thái không được làm mất sản phẩm
+    // Đổi trạng thái không được làm mất hạn thanh toán và sản phẩm
+    expect(jsonDecode(put.body), containsPair('dueDate', '2026-12-08'));
     expect((jsonDecode(put.body) as Json)['items'], [
       {'name': 'Áo thun', 'quantity': 3, 'unitPrice': 500.0},
     ]);
@@ -387,5 +396,62 @@ void main() {
     await tester.pump(const Duration(milliseconds: 350));
     await tester.pumpAndSettle();
     expect(queries.last, {'name': 'an', 'page': '0'});
+  });
+
+  testWidgets('Hạn thanh toán dời theo ngày tạo, hạn tự chọn thì giữ', (tester) async {
+    Invoice? saved;
+    Future<void> open(DateTime dueDate) => tester.pumpWidget(
+      MaterialApp(
+        home: InvoiceForm(
+          key: UniqueKey(),
+          onSave: (invoice) async => saved = invoice,
+          invoice: Invoice(
+            id: 1,
+            total: 100,
+            payment: 'Thẻ',
+            status: .sent,
+            created: DateTime(2026, 3, 10),
+            dueDate: dueDate,
+          ),
+        ),
+      ),
+    );
+    Future<void> pick(String field, String day) async {
+      final input = find.widgetWithText(TextFormField, field);
+      await tester.ensureVisible(input);
+      await tester.tap(input);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(day));
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+    }
+
+    await open(DateTime(2026, 3, 17));
+    await pick('Ngày tạo', '5');
+    expect(find.text('12/03/2026'), findsOneWidget);
+
+    await open(DateTime(2026, 3, 12));
+    await pick('Ngày tạo', '15');
+    await tester.tap(find.text('Lưu'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hạn thanh toán không được trước ngày tạo'), findsOneWidget);
+    expect(saved, isNull);
+    await pick('Hạn thanh toán', '20');
+    await tester.tap(find.text('Lưu'));
+    await tester.pumpAndSettle();
+    expect(saved?.dueDate, DateTime(2026, 3, 20));
+  });
+
+  testWidgets('Nhãn hạn thanh toán', (tester) async {
+    for (final (days, text) in [
+      (4, null),
+      (3, 'Còn 3 ngày'),
+      (0, 'Đến hạn hôm nay'),
+      (-1, 'Quá hạn 1 ngày'),
+    ]) {
+      await tester.pumpWidget(MaterialApp(home: DueBadge(days)));
+      expect(find.byType(Text), text == null ? findsNothing : findsOneWidget);
+      if (text != null) expect(find.text(text), findsOneWidget);
+    }
   });
 }

@@ -23,7 +23,8 @@ class InvoiceDetail extends StatelessWidget {
             spacing: 14,
             children: [
               Text(
-                '${invoice.created.asDate} · ${invoice.payment} · ${invoice.status.value}',
+                '${invoice.created.asDate} · ${invoice.payment} · ${invoice.status.value}\n'
+                'Hạn thanh toán ${invoice.dueDate.asDate}',
                 style: muted,
               ),
               const Divider(height: 1),
