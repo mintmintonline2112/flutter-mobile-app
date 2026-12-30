@@ -1,6 +1,6 @@
 package com.example.backend.service;
 
-import com.example.backend.common.util.StreamUtils;
+import com.example.backend.common.util.TextUtils;
 import com.example.backend.dto.CustomerRequest;
 import com.example.backend.dto.CustomerResponse;
 import com.example.backend.entity.Customer;
@@ -25,10 +25,13 @@ public class CustomerService {
         this.invoices = invoices;
     }
 
+    /** Tìm theo tên, không phân biệt hoa thường và dấu; MySQL không coi "đ" là "d" nên lọc bằng Java. */
     public List<CustomerResponse> search(String name) {
-        return StreamUtils.mapToList(
-                customers.findByNameContainingIgnoreCaseOrderByIdDesc(name.strip()),
-                CustomerMapper::toResponse);
+        String keyword = name.strip();
+        return customers.findAllByOrderByIdDesc().stream()
+                .filter(customer -> TextUtils.containsIgnoreAccent(customer.getName(), keyword))
+                .map(CustomerMapper::toResponse)
+                .toList();
     }
 
     public CustomerResponse get(Integer id) {

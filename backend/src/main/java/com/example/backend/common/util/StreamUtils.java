@@ -2,7 +2,6 @@ package com.example.backend.common.util;
 
 import java.math.BigDecimal;
 import java.util.Collection;
-import java.util.List;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
@@ -10,10 +9,6 @@ import java.util.function.Predicate;
 public final class StreamUtils {
 
     private StreamUtils() {
-    }
-
-    public static <T, R> List<R> mapToList(Collection<T> items, Function<? super T, ? extends R> mapper) {
-        return items.stream().<R>map(mapper).toList();
     }
 
     public static <T> BigDecimal sum(Collection<T> items, Function<? super T, BigDecimal> getter) {

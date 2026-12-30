@@ -6,5 +6,6 @@ import java.util.List;
 
 public interface CustomerRepository extends BaseRepository<Customer> {
 
-    List<Customer> findByNameContainingIgnoreCaseOrderByIdDesc(String name);
+    /** Khách hàng mới thêm đứng trước. */
+    List<Customer> findAllByOrderByIdDesc();
 }

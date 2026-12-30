@@ -53,6 +53,12 @@ class ApiTests {
         mvc.perform(get("/api/customers").param("name", "BINH"))
                 .andExpect(jsonPath("$[*].id", contains(binh)));
 
+        int duc = customer("Hoàng Đức Long");
+        for (String name : new String[] {"duc long", "Đức", "HOANG ĐUC"}) {
+            mvc.perform(get("/api/customers").param("name", name))
+                    .andExpect(jsonPath("$[*].id", contains(duc)));
+        }
+
         mvc.perform(put("/api/customers/" + an).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"Le Cuong\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Le Cuong"));
