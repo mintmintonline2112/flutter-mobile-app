@@ -5,6 +5,8 @@ import static java.util.stream.Collectors.groupingBy;
 import com.example.backend.common.util.StreamUtils;
 import com.example.backend.dto.DashboardResponse;
 import com.example.backend.dto.DashboardResponse.MonthStat;
+import com.example.backend.dto.DashboardResponse.OverdueInvoice;
+import com.example.backend.dto.DashboardResponse.OverdueStat;
 import com.example.backend.dto.DashboardResponse.StatusStat;
 import com.example.backend.dto.DashboardResponse.TopCustomer;
 import com.example.backend.entity.Customer;
@@ -13,6 +15,7 @@ import com.example.backend.entity.InvoiceStatus;
 import com.example.backend.repository.CustomerRepository;
 import com.example.backend.repository.InvoiceRepository;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -50,7 +53,8 @@ public class DashboardService {
                 total(byStatus.getOrDefault(InvoiceStatus.Sent, List.of())),
                 statusStats(byStatus),
                 monthStats(paid),
-                topCustomers(all));
+                topCustomers(all),
+                overdue(all));
     }
 
     /** Luôn đủ các trạng thái, kể cả trạng thái chưa có hóa đơn nào. */
@@ -87,6 +91,21 @@ public class DashboardService {
                 .sorted(Comparator.comparing(TopCustomer::total).reversed().thenComparing(TopCustomer::id))
                 .limit(TOP)
                 .toList();
+    }
+
+    private OverdueStat overdue(List<Invoice> all) {
+        LocalDate today = LocalDate.now();
+        List<Invoice> late = all.stream()
+                .filter(invoice -> invoice.overdueDays(today) > 0)
+                .sorted(Comparator.comparing(Invoice::getCreated).thenComparing(Invoice::getId))
+                .toList();
+        List<OverdueInvoice> longest = late.stream()
+                .limit(TOP)
+                .map(invoice -> new OverdueInvoice(
+                        invoice.getId(), invoice.getCustomer().getId(), invoice.getCustomer().getName(),
+                        invoice.getTotal(), invoice.overdueDays(today)))
+                .toList();
+        return new OverdueStat(late.size(), total(late), longest);
     }
 
     private static BigDecimal total(List<Invoice> group) {

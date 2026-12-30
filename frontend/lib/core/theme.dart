@@ -139,6 +139,12 @@ ThemeData buildTheme(Brightness brightness) {
         side: BorderSide(color: c.border),
       ),
     ),
+    chipTheme: ChipThemeData(
+      backgroundColor: c.card,
+      selectedColor: c.primarySoft,
+      side: BorderSide(color: c.border),
+      shape: const StadiumBorder(),
+    ),
     dataTableTheme: DataTableThemeData(
       headingRowColor: WidgetStatePropertyAll(c.card),
       dataRowMinHeight: 60,

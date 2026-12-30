@@ -3,11 +3,14 @@ package com.example.backend.service;
 import com.example.backend.common.util.TextUtils;
 import com.example.backend.dto.CustomerRequest;
 import com.example.backend.dto.CustomerResponse;
+import com.example.backend.dto.PageResponse;
 import com.example.backend.entity.Customer;
 import com.example.backend.mapper.CustomerMapper;
 import com.example.backend.repository.CustomerRepository;
 import com.example.backend.repository.InvoiceRepository;
 import java.util.List;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,12 +29,26 @@ public class CustomerService {
     }
 
     /** Tìm theo tên, không phân biệt hoa thường và dấu; MySQL không coi "đ" là "d" nên lọc bằng Java. */
-    public List<CustomerResponse> search(String name) {
+    public PageResponse<CustomerResponse> search(String name, int page, int size) {
         String keyword = name.strip();
-        return customers.findAllByOrderByIdDesc().stream()
+        if (keyword.isEmpty()) {
+            return findPage(page, PageResponse.limitSize(size));
+        }
+        List<Customer> found = customers.findAllByOrderByIdDesc().stream()
                 .filter(customer -> TextUtils.containsIgnoreAccent(customer.getName(), keyword))
-                .map(CustomerMapper::toResponse)
                 .toList();
+        return PageResponse.slice(found, page, size, CustomerMapper::toResponse);
+    }
+
+    /** Không tìm gì thì để database cắt trang, không phải tải hết khách hàng. */
+    private PageResponse<CustomerResponse> findPage(int page, int size) {
+        long total = customers.count();
+        int current = PageResponse.limitPage(page, size, total);
+        List<CustomerResponse> items = customers
+                .findAll(PageRequest.of(current, size, Sort.by("id").descending()))
+                .map(CustomerMapper::toResponse)
+                .getContent();
+        return new PageResponse<>(items, current, size, total);
     }
 
     public CustomerResponse get(Integer id) {

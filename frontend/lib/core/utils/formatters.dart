@@ -8,6 +8,9 @@ extension MoneyFormat on num {
   /// 1500000 -> 1.500.000 ₫
   String get asMoney => '${_money.format(this)} ₫';
 
+  /// 1500000.0 -> 1500000, để điền vào ô nhập
+  String get asInput => toStringAsFixed(2).replaceFirst(RegExp(r'\.00$'), '');
+
   /// 1500000 -> 1,5 Tr
   String get asShortMoney => _shortMoney.format(this);
 }

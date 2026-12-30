@@ -6,9 +6,9 @@ import '../customers/customer_repository.dart';
 import 'invoice.dart';
 import 'invoice_repository.dart';
 
-typedef InvoicesData = ({Customer customer, InvoiceSummary summary, List<Invoice> invoices});
+typedef InvoicesData = ({Customer customer, InvoiceSummary summary, InvoicePage invoices});
 
-class InvoicesViewModel extends LoadViewModel<InvoicesData> {
+class InvoicesViewModel extends LoadViewModel<InvoicesData> with Paging {
   InvoicesViewModel(this._customerId, this._customers, this._invoices);
 
   final int _customerId;
@@ -16,13 +16,15 @@ class InvoicesViewModel extends LoadViewModel<InvoicesData> {
   final InvoiceRepository _invoices;
   InvoiceFilter _filter = const InvoiceFilter();
 
+  bool get isFiltering => _filter.isActive;
+
   @override
   Future<InvoicesData> fetch() async {
     try {
       final (customer, summary, invoices) = await (
         _customers.get(_customerId),
         _invoices.summary(_customerId),
-        _invoices.search(_customerId, _filter),
+        _invoices.search(_customerId, _filter, page),
       ).wait;
       return (customer: customer, summary: summary, invoices: invoices);
     } on ParallelWaitError<Object?, (AsyncError?, AsyncError?, AsyncError?)> catch (e) {
@@ -33,7 +35,7 @@ class InvoicesViewModel extends LoadViewModel<InvoicesData> {
 
   void search(InvoiceFilter filter) {
     _filter = filter;
-    loadLater();
+    searchChanged();
   }
 
   Future<void> save(Invoice invoice) => _invoices.save(_customerId, invoice);

@@ -2,17 +2,23 @@ package com.example.backend.service;
 
 import static com.example.backend.common.util.StreamUtils.optionalFilter;
 
+import com.example.backend.common.exception.ApiException;
 import com.example.backend.common.exception.NotFoundException;
 import com.example.backend.common.util.StreamUtils;
 import com.example.backend.common.util.TextUtils;
 import com.example.backend.dto.InvoiceFilter;
+import com.example.backend.dto.InvoicePageResponse;
 import com.example.backend.dto.InvoiceRequest;
 import com.example.backend.dto.InvoiceResponse;
 import com.example.backend.dto.InvoiceSummary;
+import com.example.backend.dto.PageResponse;
 import com.example.backend.entity.Invoice;
 import com.example.backend.mapper.InvoiceMapper;
 import com.example.backend.repository.InvoiceRepository;
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,6 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class InvoiceService {
 
     private static final String LABEL = "hóa đơn";
+    private static final BigDecimal MAX_TOTAL = BigDecimal.TEN.pow(13); // cột total là DECIMAL(15, 2)
 
     private final InvoiceRepository invoices;
     private final CustomerService customers;
@@ -30,16 +37,22 @@ public class InvoiceService {
         this.customers = customers;
     }
 
-    /** Tìm hóa đơn theo status, payment hoặc total; kết quả mới nhất trước. */
-    public List<InvoiceResponse> search(Integer customerId, InvoiceFilter filter) {
-        return findAll(customerId).stream()
+    /** Tìm hóa đơn theo status, payment, total và khoảng ngày tạo; kết quả mới nhất trước. */
+    public InvoicePageResponse search(Integer customerId, InvoiceFilter filter, int page, int size) {
+        LocalDate today = LocalDate.now();
+        List<Invoice> found = findAll(customerId).stream()
                 .filter(optionalFilter(filter.status(), status -> i -> i.getStatus() == status))
                 .filter(optionalFilter(TextUtils.trimToNull(filter.payment()),
                         payment -> i -> TextUtils.containsIgnoreAccent(i.getPayment(), payment)))
                 // compareTo để 100 và 100.00 được coi là bằng nhau
                 .filter(optionalFilter(filter.total(), total -> i -> i.getTotal().compareTo(total) == 0))
-                .map(InvoiceMapper::toResponse)
+                .filter(optionalFilter(filter.from(), from -> i -> !i.getCreated().isBefore(from)))
+                .filter(optionalFilter(filter.to(), to -> i -> !i.getCreated().isAfter(to)))
+                .filter(optionalFilter(filter.overdue(), overdue -> i -> (i.overdueDays(today) > 0) == overdue))
                 .toList();
+        return new InvoicePageResponse(
+                PageResponse.slice(found, page, size, InvoiceMapper::toResponse),
+                StreamUtils.sum(found, Invoice::getTotal));
     }
 
     /** Đếm số hóa đơn và tính tổng tiền. */
@@ -76,6 +89,9 @@ public class InvoiceService {
     }
 
     private InvoiceResponse save(InvoiceRequest request, Invoice invoice) {
+        if (request.itemsTotal().compareTo(MAX_TOTAL) >= 0) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Tổng tiền quá lớn");
+        }
         return InvoiceMapper.toResponse(invoices.save(InvoiceMapper.apply(request, invoice)));
     }
 }

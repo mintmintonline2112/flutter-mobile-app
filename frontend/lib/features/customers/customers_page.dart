@@ -6,6 +6,7 @@ import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/load_view.dart';
 import '../../core/widgets/app_page.dart';
 import '../../core/widgets/initials_avatar.dart';
+import '../../core/widgets/page_bar.dart';
 import 'customer.dart';
 import 'customer_form.dart';
 import 'customer_repository.dart';
@@ -65,32 +66,39 @@ class _CustomersPageState extends State<CustomersPage> {
         builder: (context, _) => LoadView(
           state: _model.state,
           onRetry: _model.load,
-          builder: (customers) => AppDataView<Customer>(
-            items: customers,
-            emptyText: 'Không có khách hàng nào',
-            onTap: (customer) => context.go('/customers/${customer.id}'),
-            onEdit: _edit,
-            onDelete: _delete,
-            card: (c) => (
-              leading: InitialsAvatar(c.name),
-              title: Text(c.name, style: const TextStyle(fontWeight: .w600)),
-              subtitle: Text([c.phone, c.address].where((text) => text.isNotEmpty).join('\n')),
-            ),
-            columns: [
-              AppColumn('Mã', (c) => Text('${c.id}')),
-              AppColumn(
-                'Tên',
-                (c) => Row(
-                  mainAxisSize: .min,
-                  spacing: 12,
-                  children: [
-                    InitialsAvatar(c.name),
-                    Text(c.name, style: const TextStyle(fontWeight: .w600)),
-                  ],
+          builder: (customers) => Column(
+            crossAxisAlignment: .stretch,
+            spacing: 12,
+            children: [
+              AppDataView<Customer>(
+                items: customers.items,
+                emptyText: 'Không có khách hàng nào',
+                onTap: (customer) => context.go('/customers/${customer.id}'),
+                onEdit: _edit,
+                onDelete: _delete,
+                card: (c) => (
+                  leading: InitialsAvatar(c.name),
+                  title: Text(c.name, style: const TextStyle(fontWeight: .w600)),
+                  subtitle: Text([c.phone, c.address].where((text) => text.isNotEmpty).join('\n')),
                 ),
+                columns: [
+                  AppColumn('Mã', (c) => Text('${c.id}')),
+                  AppColumn(
+                    'Tên',
+                    (c) => Row(
+                      mainAxisSize: .min,
+                      spacing: 12,
+                      children: [
+                        InitialsAvatar(c.name),
+                        Text(c.name, style: const TextStyle(fontWeight: .w600)),
+                      ],
+                    ),
+                  ),
+                  AppColumn('Số điện thoại', (c) => Text(c.phone)),
+                  AppColumn('Địa chỉ', (c) => Text(c.address)),
+                ],
               ),
-              AppColumn('Số điện thoại', (c) => Text(c.phone)),
-              AppColumn('Địa chỉ', (c) => Text(c.address)),
+              PageBar(data: customers, onChanged: _model.goToPage),
             ],
           ),
         ),

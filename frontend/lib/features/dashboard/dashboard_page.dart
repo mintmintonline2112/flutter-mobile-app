@@ -9,6 +9,7 @@ import '../../core/widgets/app_page.dart';
 import '../../core/widgets/bar_chart.dart';
 import '../../core/widgets/load_view.dart';
 import '../../core/widgets/stat_cards.dart';
+import '../invoices/overdue_badge.dart';
 import 'dashboard.dart';
 import 'dashboard_view_model.dart';
 
@@ -85,6 +86,26 @@ class _DashboardPageState extends State<DashboardPage> {
             tone: .plain,
           ),
         ]),
+        if (data.overdueCount > 0)
+          _Section(
+            title: 'Quá hạn · ${data.overdueCount} hóa đơn · ${data.overdueTotal.asMoney}',
+            titleColor: Theme.of(context).colorScheme.error,
+            child: Column(
+              children: [
+                for (final invoice in data.longestOverdue)
+                  ListTile(
+                    contentPadding: .zero,
+                    title: Text(invoice.customerName, style: const TextStyle(fontWeight: .w600)),
+                    subtitle: Align(alignment: .centerLeft, child: OverdueBadge(invoice.days)),
+                    trailing: Text(
+                      invoice.total.asMoney,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    onTap: () => context.go('/customers/${invoice.customerId}'),
+                  ),
+              ],
+            ),
+          ),
         if (context.isPhone) ...[
           revenue,
           status,
@@ -128,9 +149,10 @@ class _DashboardPageState extends State<DashboardPage> {
 }
 
 class _Section extends StatelessWidget {
-  const _Section({required this.title, required this.child});
+  const _Section({required this.title, required this.child, this.titleColor});
 
   final String title;
+  final Color? titleColor;
   final Widget child;
 
   @override
@@ -141,7 +163,11 @@ class _Section extends StatelessWidget {
         crossAxisAlignment: .stretch,
         spacing: 16,
         children: [
-          Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: .w700)),
+          Text(
+            title,
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(fontWeight: .w700, color: titleColor),
+          ),
           child,
         ],
       ),

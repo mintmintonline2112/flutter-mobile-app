@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../utils/breakpoints.dart';
+import 'auth_scope.dart';
 import 'navigation.dart';
 
 /// Khung trang dùng chung, tự chọn bố cục điện thoại hoặc website theo độ rộng màn hình.
@@ -62,7 +63,7 @@ class _PhoneLayout extends StatelessWidget {
         automaticallyImplyLeading: false,
         leading: page.parentTitle == null ? null : BackButton(onPressed: () => context.go('/')),
         title: Text(page.title),
-        actions: const [ThemeToggle()],
+        actions: const [ThemeToggle(), LogoutButton()],
       ),
       bottomNavigationBar: page.parentTitle == null ? const PhoneNavigation() : null,
       floatingActionButton: switch ((page.addLabel, page.onAdd)) {

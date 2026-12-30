@@ -12,7 +12,16 @@ public record DashboardResponse(
         BigDecimal pending,
         List<StatusStat> byStatus,
         List<MonthStat> byMonth,
-        List<TopCustomer> topCustomers) {
+        List<TopCustomer> topCustomers,
+        OverdueStat overdue) {
+
+    /** Hóa đơn quá hạn: tổng số, tổng tiền và vài hóa đơn trễ lâu nhất. */
+    public record OverdueStat(long count, BigDecimal total, List<OverdueInvoice> longest) {
+    }
+
+    public record OverdueInvoice(
+            Integer id, Integer customerId, String customerName, BigDecimal total, long days) {
+    }
 
     public record StatusStat(InvoiceStatus status, long count, BigDecimal total) {
     }

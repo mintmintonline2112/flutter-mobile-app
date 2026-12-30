@@ -23,6 +23,27 @@ enum InvoiceStatus {
   static InvoiceStatus parse(String value) => values.firstWhere((s) => s.value == value);
 }
 
+/// Các hình thức thanh toán để chọn trong form hóa đơn.
+const paymentMethods = ['Tiền mặt', 'Chuyển khoản', 'Thẻ'];
+
+/// Một dòng sản phẩm trong hóa đơn.
+class InvoiceItem {
+  const InvoiceItem({required this.name, required this.quantity, required this.unitPrice});
+
+  InvoiceItem.fromJson(Json json)
+    : name = json['name'] as String,
+      quantity = json['quantity'] as int,
+      unitPrice = (json['unitPrice'] as num).toDouble();
+
+  final String name;
+  final int quantity;
+  final double unitPrice;
+
+  double get total => quantity * unitPrice;
+
+  Json toJson() => {'name': name, 'quantity': quantity, 'unitPrice': unitPrice};
+}
+
 class Invoice {
   const Invoice({
     this.id,
@@ -30,6 +51,8 @@ class Invoice {
     required this.payment,
     required this.status,
     required this.created,
+    this.overdueDays = 0,
+    this.items = const [],
   });
 
   Invoice.fromJson(Json json)
@@ -37,7 +60,9 @@ class Invoice {
       total = (json['total'] as num).toDouble(),
       payment = json['payment'] as String,
       status = .parse(json['status'] as String),
-      created = .parse(json['created'] as String);
+      created = .parse(json['created'] as String),
+      overdueDays = json['overdueDays'] as int,
+      items = (json['items'] as List).cast<Json>().map(InvoiceItem.fromJson).toList();
 
   final int? id;
   final double total;
@@ -45,14 +70,27 @@ class Invoice {
   final InvoiceStatus status;
   final DateTime created;
 
-  Invoice withStatus(InvoiceStatus status) =>
-      Invoice(id: id, total: total, payment: payment, status: status, created: created);
+  /// Số ngày quá hạn thanh toán do server tính; 0 là chưa quá hạn.
+  final int overdueDays;
+
+  /// Có sản phẩm thì server tự cộng thành tổng tiền.
+  final List<InvoiceItem> items;
+
+  Invoice withStatus(InvoiceStatus status) => Invoice(
+    id: id,
+    total: total,
+    payment: payment,
+    status: status,
+    created: created,
+    items: items,
+  );
 
   Json toJson() => {
     'total': total,
     'payment': payment,
     'status': status.value,
     'created': created.asIsoDate,
+    'items': [for (final item in items) item.toJson()],
   };
 }
 
@@ -67,15 +105,26 @@ class InvoiceSummary {
 
 /// Điều kiện tìm kiếm; điều kiện nào null thì không gửi lên server.
 class InvoiceFilter {
-  const InvoiceFilter({this.status, this.payment, this.total});
+  const InvoiceFilter({this.status, this.payment, this.total, this.created, this.overdue = false});
 
   final InvoiceStatus? status;
   final String? payment;
   final double? total;
 
+  /// Khoảng ngày tạo, tính cả hai đầu.
+  final DateTimeRange? created;
+
+  /// Chỉ lấy hóa đơn quá hạn.
+  final bool overdue;
+
+  bool get isActive => toQuery().isNotEmpty;
+
   Map<String, String> toQuery() => {
     'status': ?status?.value,
     'payment': ?payment,
     'total': ?total?.toStringAsFixed(2),
+    'from': ?created?.start.asIsoDate,
+    'to': ?created?.end.asIsoDate,
+    if (overdue) 'overdue': 'true',
   };
 }

@@ -4,6 +4,7 @@ import '../../core/utils/formatters.dart';
 import '../../core/utils/validators.dart';
 import '../../core/widgets/form_dialog.dart';
 import 'invoice.dart';
+import 'invoice_items_field.dart';
 
 class InvoiceForm extends StatefulWidget {
   const InvoiceForm({super.key, required this.onSave, this.invoice});
@@ -16,10 +17,14 @@ class InvoiceForm extends StatefulWidget {
 }
 
 class _InvoiceFormState extends State<InvoiceForm> {
-  late final _total = TextEditingController(
-    text: widget.invoice?.total.toStringAsFixed(2).replaceFirst(RegExp(r'\.00$'), ''),
-  );
-  late final _payment = TextEditingController(text: widget.invoice?.payment);
+  late final _total = TextEditingController(text: widget.invoice?.total.asInput);
+  late final _items = [...?widget.invoice?.items.map(ItemInput.new)];
+  late String? _payment = _initialPayment();
+  late final _payments = [
+    ...paymentMethods,
+    // Hóa đơn cũ có hình thức khác thì vẫn giữ được khi sửa
+    if (_payment case final payment? when !paymentMethods.contains(payment)) payment,
+  ];
   late InvoiceStatus _status = widget.invoice?.status ?? .sent;
   late DateTime _created = widget.invoice?.created ?? .now();
   late final _createdText = TextEditingController(text: _created.asDate);
@@ -27,9 +32,21 @@ class _InvoiceFormState extends State<InvoiceForm> {
   @override
   void dispose() {
     _total.dispose();
-    _payment.dispose();
     _createdText.dispose();
+    for (final item in _items) {
+      item.dispose();
+    }
     super.dispose();
+  }
+
+  /// Hóa đơn cũ gõ tay "chuyển khoản" vẫn khớp với lựa chọn "Chuyển khoản".
+  String? _initialPayment() {
+    final saved = widget.invoice?.payment;
+    if (saved == null) return null;
+    return paymentMethods.firstWhere(
+      (method) => method.toLowerCase() == saved.toLowerCase(),
+      orElse: () => saved,
+    );
   }
 
   Future<void> _pickDate() async {
@@ -47,12 +64,21 @@ class _InvoiceFormState extends State<InvoiceForm> {
   Future<void> _save() => widget.onSave(
     Invoice(
       id: widget.invoice?.id,
-      total: parseAmount(_total.text)!,
-      payment: _payment.text.trim(),
+      total: _items.isEmpty ? parseAmount(_total.text)! : _itemsTotal,
+      payment: _payment!,
       status: _status,
       created: _created,
+      items: [for (final item in _items) item.toItem()],
     ),
   );
+
+  double get _itemsTotal => _items.fold(0, (sum, item) => sum + item.total);
+
+  void _removeItem(ItemInput item) {
+    setState(() => _items.remove(item));
+    // Đợi ô nhập được gỡ khỏi màn hình rồi mới hủy
+    WidgetsBinding.instance.addPostFrameCallback((_) => item.dispose());
+  }
 
   @override
   Widget build(BuildContext context) => FormDialog(
@@ -62,20 +88,33 @@ class _InvoiceFormState extends State<InvoiceForm> {
     },
     onSave: _save,
     children: [
-      TextFormField(
-        controller: _total,
-        autofocus: true,
-        keyboardType: .number,
-        decoration: const InputDecoration(labelText: 'Tổng tiền', suffixText: '₫'),
-        validator: validateAmount,
+      InvoiceItemsField(
+        items: _items,
+        onAdd: () => setState(() => _items.add(ItemInput())),
+        onRemove: _removeItem,
+        onChanged: () => setState(() {}),
       ),
-      TextFormField(
-        controller: _payment,
-        decoration: const InputDecoration(
-          labelText: 'Hình thức thanh toán',
-          hintText: 'Tiền mặt, chuyển khoản, thẻ…',
+      if (_items.isEmpty)
+        TextFormField(
+          controller: _total,
+          keyboardType: .number,
+          decoration: const InputDecoration(labelText: 'Tổng tiền', suffixText: '₫'),
+          validator: validateAmount,
+        )
+      else
+        InputDecorator(
+          decoration: const InputDecoration(labelText: 'Tổng tiền (tự cộng)'),
+          child: Text(_itemsTotal.asMoney, style: const TextStyle(fontWeight: .w700)),
         ),
-        validator: requireText('Vui lòng nhập hình thức thanh toán'),
+      DropdownButtonFormField<String>(
+        initialValue: _payment,
+        isExpanded: true,
+        decoration: const InputDecoration(labelText: 'Hình thức thanh toán'),
+        items: [
+          for (final payment in _payments) DropdownMenuItem(value: payment, child: Text(payment)),
+        ],
+        onChanged: (value) => _payment = value,
+        validator: requireText('Vui lòng chọn hình thức thanh toán'),
       ),
       DropdownButtonFormField<InvoiceStatus>(
         initialValue: _status,

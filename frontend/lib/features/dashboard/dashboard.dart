@@ -5,6 +5,8 @@ typedef StatusStat = ({InvoiceStatus status, int count, double total});
 typedef MonthStat = ({DateTime month, double revenue});
 typedef TopCustomer = ({int id, String name, int invoiceCount, double total});
 
+typedef OverdueInvoice = ({int id, int customerId, String customerName, double total, int days});
+
 class Dashboard {
   Dashboard.fromJson(Json json)
     : customerCount = json['customerCount'] as int,
@@ -31,6 +33,18 @@ class Dashboard {
             invoiceCount: item['invoiceCount'] as int,
             total: _money(item['total']),
           ),
+      ],
+      overdueCount = json['overdue']['count'] as int,
+      overdueTotal = _money(json['overdue']['total']),
+      longestOverdue = [
+        for (final item in (json['overdue']['longest'] as List).cast<Json>())
+          (
+            id: item['id'] as int,
+            customerId: item['customerId'] as int,
+            customerName: item['customerName'] as String,
+            total: _money(item['total']),
+            days: item['days'] as int,
+          ),
       ];
 
   final int customerCount;
@@ -40,6 +54,11 @@ class Dashboard {
   final List<StatusStat> byStatus;
   final List<MonthStat> byMonth;
   final List<TopCustomer> topCustomers;
+  final int overdueCount;
+  final double overdueTotal;
+
+  /// Vài hóa đơn trễ lâu nhất.
+  final List<OverdueInvoice> longestOverdue;
 
   static double _money(Object? value) => (value as num).toDouble();
 }

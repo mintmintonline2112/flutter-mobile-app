@@ -6,13 +6,16 @@ import '../../core/widgets/app_data_view.dart';
 import '../../core/widgets/app_page.dart';
 import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/load_view.dart';
+import '../../core/widgets/page_bar.dart';
 import '../../core/widgets/stat_cards.dart';
 import '../customers/customer_repository.dart';
 import 'invoice.dart';
+import 'invoice_detail.dart';
 import 'invoice_form.dart';
 import 'invoice_repository.dart';
 import 'invoice_search_bar.dart';
 import 'invoices_view_model.dart';
+import 'overdue_badge.dart';
 import 'status_menu.dart';
 
 class InvoicesPage extends StatefulWidget {
@@ -65,8 +68,17 @@ class _InvoicesPageState extends State<InvoicesPage> {
     _model.load();
   }
 
-  Widget _buildStatus(Invoice invoice) =>
-      StatusMenu(status: invoice.status, onChanged: (status) => _changeStatus(invoice, status));
+  void _showDetail(Invoice invoice) =>
+      showDialog<void>(context: context, builder: (_) => InvoiceDetail(invoice));
+
+  Widget _buildStatus(Invoice invoice) => Wrap(
+    spacing: 8,
+    runSpacing: 6,
+    children: [
+      StatusMenu(status: invoice.status, onChanged: (status) => _changeStatus(invoice, status)),
+      if (invoice.overdueDays > 0) OverdueBadge(invoice.overdueDays),
+    ],
+  );
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -96,33 +108,51 @@ class _InvoicesPageState extends State<InvoicesPage> {
             ),
           ]),
         InvoiceSearchBar(key: const ValueKey('search'), onChanged: _model.search),
+        if (_model.state case Loaded(data: (:final invoices, customer: _, summary: _))
+            when _model.isFiltering)
+          Text(
+            'Tìm thấy ${invoices.page.total} hóa đơn · ${invoices.amount.asMoney}',
+            style: const TextStyle(fontWeight: .w600),
+          ),
         LoadView(
           state: _model.state,
           onRetry: _model.load,
-          builder: (data) => AppDataView<Invoice>(
-            items: data.invoices,
-            emptyText: 'Không có hóa đơn nào',
-            onEdit: _edit,
-            onDelete: _delete,
-            card: (i) => (
-              leading: null,
-              title: Text(i.total.asMoney, style: const TextStyle(fontWeight: .w600)),
-              subtitle: Column(
-                crossAxisAlignment: .start,
-                spacing: 6,
-                children: [Text('#${i.id} · ${i.created.asDate} · ${i.payment}'), _buildStatus(i)],
+          builder: (data) => Column(
+            crossAxisAlignment: .stretch,
+            spacing: 12,
+            children: [
+              AppDataView<Invoice>(
+                items: data.invoices.page.items,
+                onTap: _showDetail,
+                emptyText: 'Không có hóa đơn nào',
+                onEdit: _edit,
+                onDelete: _delete,
+                card: (i) => (
+                  leading: null,
+                  title: Text(i.total.asMoney, style: const TextStyle(fontWeight: .w600)),
+                  subtitle: Column(
+                    crossAxisAlignment: .start,
+                    spacing: 6,
+                    children: [
+                      Text('#${i.id} · ${i.created.asDate} · ${i.payment}'),
+                      if (i.items.isNotEmpty) Text('${i.items.length} sản phẩm'),
+                      _buildStatus(i),
+                    ],
+                  ),
+                ),
+                columns: [
+                  AppColumn('Mã', (i) => Text('#${i.id}')),
+                  AppColumn('Ngày tạo', (i) => Text(i.created.asDate)),
+                  AppColumn('Thanh toán', (i) => Text(i.payment)),
+                  AppColumn('Trạng thái', (i) => _buildStatus(i)),
+                  AppColumn(
+                    'Tổng tiền',
+                    (i) => Text(i.total.asMoney, style: const TextStyle(fontWeight: .w600)),
+                    numeric: true,
+                  ),
+                ],
               ),
-            ),
-            columns: [
-              AppColumn('Mã', (i) => Text('#${i.id}')),
-              AppColumn('Ngày tạo', (i) => Text(i.created.asDate)),
-              AppColumn('Thanh toán', (i) => Text(i.payment)),
-              AppColumn('Trạng thái', (i) => _buildStatus(i)),
-              AppColumn(
-                'Tổng tiền',
-                (i) => Text(i.total.asMoney, style: const TextStyle(fontWeight: .w600)),
-                numeric: true,
-              ),
+              PageBar(data: data.invoices.page, onChanged: _model.goToPage),
             ],
           ),
         ),

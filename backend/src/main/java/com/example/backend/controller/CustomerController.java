@@ -2,9 +2,9 @@ package com.example.backend.controller;
 
 import com.example.backend.dto.CustomerRequest;
 import com.example.backend.dto.CustomerResponse;
+import com.example.backend.dto.PageResponse;
 import com.example.backend.service.CustomerService;
 import jakarta.validation.Valid;
-import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -28,8 +28,10 @@ public class CustomerController {
     }
 
     @GetMapping
-    public List<CustomerResponse> search(@RequestParam(defaultValue = "") String name) {
-        return service.search(name);
+    public PageResponse<CustomerResponse> search(@RequestParam(defaultValue = "") String name,
+                                                 @RequestParam(defaultValue = "0") int page,
+                                                 @RequestParam(defaultValue = "20") int size) {
+        return service.search(name, page, size);
     }
 
     @GetMapping("/{id}")

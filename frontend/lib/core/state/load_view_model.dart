@@ -61,3 +61,23 @@ abstract class LoadViewModel<T> extends ChangeNotifier {
     super.dispose();
   }
 }
+
+/// Thêm chuyển trang cho view model có danh sách dài.
+mixin Paging<T> on LoadViewModel<T> {
+  int _page = 0;
+
+  @protected
+  int get page => _page;
+
+  void goToPage(int page) {
+    _page = page;
+    load();
+  }
+
+  /// Điều kiện tìm vừa đổi: quay về trang đầu rồi tải lại.
+  @protected
+  void searchChanged() {
+    _page = 0;
+    loadLater();
+  }
+}

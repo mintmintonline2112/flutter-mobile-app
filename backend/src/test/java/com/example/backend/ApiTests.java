@@ -16,12 +16,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
+@WithMockUser
 class ApiTests {
 
     @Autowired
@@ -51,12 +53,12 @@ class ApiTests {
         int binh = customer("Tran Binh");
 
         mvc.perform(get("/api/customers").param("name", "BINH"))
-                .andExpect(jsonPath("$[*].id", contains(binh)));
+                .andExpect(jsonPath("$.items[*].id", contains(binh)));
 
         int duc = customer("Hoàng Đức Long");
         for (String name : new String[] {"duc long", "Đức", "HOANG ĐUC"}) {
             mvc.perform(get("/api/customers").param("name", name))
-                    .andExpect(jsonPath("$[*].id", contains(duc)));
+                    .andExpect(jsonPath("$.items[*].id", contains(duc)));
         }
 
         mvc.perform(put("/api/customers/" + an).contentType(MediaType.APPLICATION_JSON)
@@ -86,13 +88,21 @@ class ApiTests {
         int oldest = invoice(an, 50, "Cash", "Canceled", "2026-01-01");
         invoice(other, 999, "Cash", "Paid", "2026-04-01");
 
-        mvc.perform(get(url)).andExpect(jsonPath("$[*].id", contains(newest, middle, oldest)));
+        mvc.perform(get(url)).andExpect(jsonPath("$.page.items[*].id", contains(newest, middle, oldest)));
         mvc.perform(get(url + "/summary"))
                 .andExpect(jsonPath("$.count").value(3)).andExpect(jsonPath("$.total").value(400.0));
 
-        mvc.perform(get(url).param("status", "Paid")).andExpect(jsonPath("$[*].id", contains(middle)));
-        mvc.perform(get(url).param("payment", "cash")).andExpect(jsonPath("$[*].id", contains(middle, oldest)));
-        mvc.perform(get(url).param("total", "250")).andExpect(jsonPath("$[*].id", contains(newest)));
+        mvc.perform(get(url).param("status", "Paid")).andExpect(jsonPath("$.page.items[*].id", contains(middle)));
+        mvc.perform(get(url).param("payment", "cash")).andExpect(jsonPath("$.page.items[*].id", contains(middle, oldest)));
+        mvc.perform(get(url).param("total", "250")).andExpect(jsonPath("$.page.items[*].id", contains(newest)));
+
+        // Khoảng ngày tính cả hai đầu, dùng chung được với điều kiện khác
+        mvc.perform(get(url).param("from", "2026-01-01").param("to", "2026-02-01"))
+                .andExpect(jsonPath("$.page.items[*].id", contains(middle, oldest)));
+        mvc.perform(get(url).param("from", "2026-02-01")).andExpect(jsonPath("$.page.items[*].id", contains(newest, middle)));
+        mvc.perform(get(url).param("to", "2026-02-01").param("status", "Paid"))
+                .andExpect(jsonPath("$.page.items[*].id", contains(middle)));
+        mvc.perform(get(url).param("from", "abc")).andExpect(status().isBadRequest());
 
         mvc.perform(get(url).param("status", "Unknown"))
                 .andExpect(status().isBadRequest())
@@ -133,5 +143,82 @@ class ApiTests {
                 .andExpect(jsonPath("$.byMonth[5].revenue").value(100.0))
                 .andExpect(jsonPath("$.topCustomers[*].id", contains(binh, an)))
                 .andExpect(jsonPath("$.topCustomers[1].total").value(100.0));
+    }
+
+    @Test
+    void itemsDecideTotal() throws Exception {
+        int an = customer("An");
+        String url = "/api/customers/" + an + "/invoices";
+        int id = create(url, """
+                {"total":1,"payment":"Cash","status":"Sent","created":"2026-01-01","items":[
+                  {"name":"Áo","quantity":2,"unitPrice":150.5},{"name":"Quần","quantity":1,"unitPrice":200}]}""");
+        mvc.perform(get(url))
+                .andExpect(jsonPath("$.page.items[0].total").value(501.0))
+                .andExpect(jsonPath("$.page.items[0].items[*].name", contains("Áo", "Quần")));
+
+        // Không gửi items thì giữ nguyên sản phẩm, gửi danh sách rỗng thì xóa hết
+        String body = "{\"total\":70,\"payment\":\"Cash\",\"status\":\"Paid\",\"created\":\"2026-01-01\"%s}";
+        mvc.perform(put(url + "/" + id).contentType(MediaType.APPLICATION_JSON).content(body.formatted("")))
+                .andExpect(jsonPath("$.total").value(501.0)).andExpect(jsonPath("$.items.length()").value(2));
+        mvc.perform(put(url + "/" + id).contentType(MediaType.APPLICATION_JSON)
+                        .content(body.formatted(",\"items\":[]")))
+                .andExpect(jsonPath("$.total").value(70)).andExpect(jsonPath("$.items.length()").value(0));
+
+        for (String item : new String[] {
+                "{\"name\":\" \",\"quantity\":1,\"unitPrice\":1}",
+                "{\"name\":\"A\",\"quantity\":0,\"unitPrice\":1}",
+                "{\"name\":\"A\",\"quantity\":1000000,\"unitPrice\":9999999999999}"}) {
+            mvc.perform(put(url + "/" + id).contentType(MediaType.APPLICATION_JSON)
+                            .content(body.formatted(",\"items\":[" + item + "]")))
+                    .andExpect(status().isBadRequest());
+        }
+
+        create(url, body.formatted(",\"items\":[{\"name\":\"A\",\"quantity\":1,\"unitPrice\":1}]"));
+        mvc.perform(delete("/api/customers/" + an)).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void overdue() throws Exception {
+        int an = customer("An");
+        LocalDate today = LocalDate.now();
+        invoice(an, 100, "Cash", "Sent", today.minusDays(7).toString()); // hôm nay là hạn cuối
+        int late = invoice(an, 200, "Cash", "Sent", today.minusDays(8).toString());
+        int later = invoice(an, 300, "Cash", "Sent", today.minusDays(47).toString());
+        invoice(an, 400, "Cash", "Paid", today.minusDays(90).toString());
+
+        mvc.perform(get("/api/customers/" + an + "/invoices").param("overdue", "true"))
+                .andExpect(jsonPath("$.page.items[*].id", contains(late, later)))
+                .andExpect(jsonPath("$.page.items[*].overdueDays", contains(1, 40)));
+        mvc.perform(get("/api/dashboard"))
+                .andExpect(jsonPath("$.overdue.count").value(2))
+                .andExpect(jsonPath("$.overdue.total").value(500.0))
+                .andExpect(jsonPath("$.overdue.longest[*].id", contains(later, late)));
+    }
+
+    @Test
+    void paging() throws Exception {
+        int[] ids = new int[5];
+        for (int i = 0; i < ids.length; i++) {
+            ids[i] = customer("Khách " + i);
+        }
+        // Có hay không có từ khóa đều phân trang giống nhau
+        for (String name : new String[] {"", "khach"}) {
+            mvc.perform(get("/api/customers").param("name", name).param("page", "1").param("size", "2"))
+                    .andExpect(jsonPath("$.items[*].id", contains(ids[2], ids[1])))
+                    .andExpect(jsonPath("$.total").value(5));
+            // Trang vượt quá cuối thì trả về trang cuối
+            mvc.perform(get("/api/customers").param("name", name).param("page", "99").param("size", "2"))
+                    .andExpect(jsonPath("$.items[*].id", contains(ids[0])))
+                    .andExpect(jsonPath("$.page").value(2));
+        }
+
+        for (int day = 1; day <= 3; day++) {
+            invoice(ids[0], 100, "Cash", "Paid", "2026-01-0" + day);
+        }
+        // amount là tổng của mọi hóa đơn khớp bộ lọc, không chỉ trang đang xem
+        mvc.perform(get("/api/customers/" + ids[0] + "/invoices").param("size", "2"))
+                .andExpect(jsonPath("$.page.items.length()").value(2))
+                .andExpect(jsonPath("$.page.total").value(3))
+                .andExpect(jsonPath("$.amount").value(300.0));
     }
 }

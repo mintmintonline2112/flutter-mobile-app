@@ -3,6 +3,9 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'page_data.dart';
+import 'session.dart';
+
 typedef Json = Map<String, dynamic>;
 
 class ApiException implements Exception {
@@ -16,7 +19,9 @@ class ApiException implements Exception {
 
 /// Gửi request tới Spring Web API, dùng chung cho mọi repository.
 class ApiClient {
-  ApiClient({http.Client? client}) : _client = client ?? http.Client();
+  ApiClient({http.Client? client, Session? session})
+    : _client = client ?? http.Client(),
+      session = session ?? Session();
 
   // Trên điện thoại, localhost là chính điện thoại nên phải truyền IP máy chạy backend khi build:
   // flutter build apk --dart-define=API_URL=http://192.168.1.10:8080/api
@@ -31,18 +36,21 @@ class ApiClient {
   );
 
   final http.Client _client;
+  final Session session;
 
-  Future<T> getOne<T>(String path, T Function(Json) fromJson) async =>
-      fromJson(await _send('GET', path) as Json);
-
-  Future<List<T>> getList<T>(
+  Future<T> getOne<T>(
     String path,
     T Function(Json) fromJson, {
     Map<String, String> query = const {},
-  }) async {
-    final items = await _send('GET', path, query: query) as List;
-    return items.cast<Json>().map(fromJson).toList();
-  }
+  }) async => fromJson(await _send('GET', path, query: query) as Json);
+
+  Future<PageData<T>> getPage<T>(
+    String path,
+    T Function(Json) fromJson, {
+    Map<String, String> query = const {},
+  }) => getOne(path, (json) => PageData.fromJson(json, fromJson), query: query);
+
+  Future<Object?> post(String path, Json body) => _send('POST', path, body: body);
 
   /// Chưa có [id] thì thêm mới (POST), có rồi thì sửa (PUT).
   Future<void> save(String path, int? id, Json body) => switch (id) {
@@ -61,6 +69,8 @@ class ApiClient {
     var uri = Uri.parse('$baseUrl$path');
     if (query.isNotEmpty) uri = uri.replace(queryParameters: query);
     final request = http.Request(method, uri);
+    final token = session.token;
+    if (token != null) request.headers['Authorization'] = 'Bearer $token';
     if (body != null) {
       request.headers['Content-Type'] = 'application/json';
       request.body = jsonEncode(body);
@@ -77,6 +87,10 @@ class ApiClient {
 
     final data = _decode(response);
     if (response.statusCode < 400) return data;
+    // Phiên hết hạn thì về trang đăng nhập; bỏ qua nếu người dùng vừa đăng nhập lại
+    if (response.statusCode == 401 && token != null && token == session.token) {
+      await session.clear();
+    }
     throw ApiException(switch (data) {
       {'message': final String message} => message,
       _ => 'Lỗi server (${response.statusCode})',

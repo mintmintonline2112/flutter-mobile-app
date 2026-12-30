@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
+import 'auth_scope.dart';
 
 /// Các trang chính. Thêm trang mới vào đây thì menu web và điện thoại đều tự có.
 const _destinations = [
@@ -73,7 +74,12 @@ class WebSidebar extends StatelessWidget {
                 const Spacer(),
                 Align(
                   alignment: expanded ? .centerLeft : .center,
-                  child: const ThemeToggle(color: Colors.white),
+                  child: const Wrap(
+                    children: [
+                      ThemeToggle(color: Colors.white),
+                      LogoutButton(color: Colors.white),
+                    ],
+                  ),
                 ),
               ],
             ),
