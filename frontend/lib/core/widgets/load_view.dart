@@ -21,6 +21,7 @@ class LoadView<T> extends StatelessWidget {
       child: Column(
         spacing: 12,
         children: [
+          Icon(Icons.cloud_off_outlined, size: 40, color: Theme.of(context).colorScheme.primary),
           Text(message, textAlign: .center),
           FilledButton(onPressed: onRetry, child: const Text('Thử lại')),
         ],

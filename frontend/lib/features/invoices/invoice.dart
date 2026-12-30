@@ -4,16 +4,21 @@ import '../../core/api/api_client.dart';
 import '../../core/utils/formatters.dart';
 
 enum InvoiceStatus {
-  sent('Sent', Colors.blue, Icons.send),
-  paid('Paid', Colors.green, Icons.check_circle),
-  canceled('Canceled', Colors.red, Icons.cancel);
+  sent('Sent', Color(0xFFEBA012), Color(0xFF7A4A00), Color(0xFFFFD88F), Icons.send),
+  paid('Paid', Color(0xFF14966F), Color(0xFF07503E), Color(0xFF9BE8CC), Icons.check_circle),
+  canceled('Canceled', Color(0xFFDC5166), Color(0xFF951F35), Color(0xFFFFB8C3), Icons.cancel);
 
-  const InvoiceStatus(this.value, this.color, this.icon);
+  const InvoiceStatus(this.value, this.color, this._darkText, this._lightText, this.icon);
 
   /// Giá trị dùng trong API và database.
   final String value;
-  final MaterialColor color;
+  final Color color;
+  final Color _darkText;
+  final Color _lightText;
   final IconData icon;
+
+  /// Màu chữ đọc rõ trên nền nhạt của trạng thái, theo chế độ sáng/tối.
+  Color textColor(Brightness brightness) => brightness == .dark ? _lightText : _darkText;
 
   static InvoiceStatus parse(String value) => values.firstWhere((s) => s.value == value);
 }

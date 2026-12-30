@@ -93,14 +93,15 @@ class _WebLayout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: Column(
+    body: Row(
+      crossAxisAlignment: .stretch,
       children: [
-        const _WebHeader(),
+        const WebSidebar(),
         Expanded(
           child: SafeArea(
-            top: false,
+            left: false,
             child: SingleChildScrollView(
-              padding: const .all(24),
+              padding: const .all(28),
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: _maxWidth),
@@ -139,50 +140,10 @@ class _WebLayout extends StatelessWidget {
     children: [
       Text(
         page.title,
-        style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: .bold),
+        style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: .w700),
       ),
       if (page.addLabel case final label?)
         FilledButton.icon(onPressed: page.onAdd, icon: const Icon(Icons.add), label: Text(label)),
     ],
   );
-}
-
-class _WebHeader extends StatelessWidget {
-  const _WebHeader();
-
-  @override
-  Widget build(BuildContext context) {
-    final bar = Theme.of(context).appBarTheme;
-    return Material(
-      color: bar.backgroundColor,
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const .symmetric(horizontal: 24, vertical: 10),
-          child: Center(
-            heightFactor: 1,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: _WebLayout._maxWidth),
-              child: Row(
-                children: [
-                  TextButton.icon(
-                    style: TextButton.styleFrom(
-                      foregroundColor: bar.foregroundColor,
-                      textStyle: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    onPressed: () => context.go('/'),
-                    icon: const Icon(Icons.receipt_long),
-                    label: const Text('Quản lý hóa đơn'),
-                  ),
-                  const Spacer(),
-                  const WebNavigation(),
-                  const ThemeToggle(),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }

@@ -5,6 +5,7 @@ import '../../core/widgets/app_data_view.dart';
 import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/load_view.dart';
 import '../../core/widgets/app_page.dart';
+import '../../core/widgets/initials_avatar.dart';
 import 'customer.dart';
 import 'customer_form.dart';
 import 'customer_repository.dart';
@@ -71,6 +72,7 @@ class _CustomersPageState extends State<CustomersPage> {
             onEdit: _edit,
             onDelete: _delete,
             card: (c) => (
+              leading: InitialsAvatar(c.name),
               title: Text(c.name, style: const TextStyle(fontWeight: .w600)),
               subtitle: Text([c.phone, c.address].where((text) => text.isNotEmpty).join('\n')),
             ),
@@ -78,9 +80,13 @@ class _CustomersPageState extends State<CustomersPage> {
               AppColumn('Mã', (c) => Text('${c.id}')),
               AppColumn(
                 'Tên',
-                (c) => Text(
-                  c.name,
-                  style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: .w600),
+                (c) => Row(
+                  mainAxisSize: .min,
+                  spacing: 12,
+                  children: [
+                    InitialsAvatar(c.name),
+                    Text(c.name, style: const TextStyle(fontWeight: .w600)),
+                  ],
                 ),
               ),
               AppColumn('Số điện thoại', (c) => Text(c.phone)),

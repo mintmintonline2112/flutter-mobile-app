@@ -11,8 +11,7 @@ class StatusMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == .dark;
-    final foreground = dark ? status.color.shade100 : status.color.shade900;
+    final foreground = status.textColor(Theme.of(context).brightness);
     return PopupMenuButton<InvoiceStatus>(
       tooltip: 'Đổi trạng thái',
       initialValue: status,
@@ -34,17 +33,19 @@ class StatusMenu extends StatelessWidget {
       ],
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: dark ? status.color.shade900 : status.color.shade50,
-          borderRadius: .circular(4),
+          color: status.color.withValues(alpha: 0.18),
+          borderRadius: .circular(20),
         ),
         child: Padding(
-          padding: const .fromLTRB(8, 4, 4, 4),
+          padding: const .fromLTRB(10, 5, 6, 5),
           child: Row(
             mainAxisSize: .min,
             children: [
+              Icon(status.icon, size: 14, color: foreground),
+              const SizedBox(width: 6),
               Text(
                 status.value,
-                style: TextStyle(color: foreground, fontWeight: .w600),
+                style: TextStyle(color: foreground, fontSize: 13, fontWeight: .w600),
               ),
               Icon(Icons.arrow_drop_down, size: 18, color: foreground),
             ],

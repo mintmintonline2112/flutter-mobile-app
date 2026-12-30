@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/api/api_client.dart';
+import '../../core/theme.dart';
 import '../../core/utils/breakpoints.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/app_page.dart';
@@ -59,10 +60,30 @@ class _DashboardPageState extends State<DashboardPage> {
       spacing: 16,
       children: [
         StatCards([
-          (label: 'Khách hàng', value: '${data.customerCount}'),
-          (label: 'Hóa đơn', value: '${data.invoiceCount}'),
-          (label: 'Đã thu', value: data.revenue.asMoney),
-          (label: 'Chờ thanh toán', value: data.pending.asMoney),
+          (
+            label: 'Đã thu',
+            value: data.revenue.asMoney,
+            icon: Icons.payments_outlined,
+            tone: .brand,
+          ),
+          (
+            label: 'Chờ thanh toán',
+            value: data.pending.asMoney,
+            icon: Icons.schedule,
+            tone: .highlight,
+          ),
+          (
+            label: 'Khách hàng',
+            value: '${data.customerCount}',
+            icon: Icons.people_outline,
+            tone: .plain,
+          ),
+          (
+            label: 'Hóa đơn',
+            value: '${data.invoiceCount}',
+            icon: Icons.receipt_long_outlined,
+            tone: .plain,
+          ),
         ]),
         if (context.isPhone) ...[
           revenue,
@@ -85,8 +106,12 @@ class _DashboardPageState extends State<DashboardPage> {
                     for (final (index, customer) in data.topCustomers.indexed)
                       ListTile(
                         contentPadding: .zero,
-                        leading: CircleAvatar(child: Text('${index + 1}')),
-                        title: Text(customer.name),
+                        leading: CircleAvatar(
+                          backgroundColor: index == 0 ? AppColors.mango : null,
+                          foregroundColor: index == 0 ? AppColors.onMango : null,
+                          child: Text('${index + 1}', style: const TextStyle(fontWeight: .w700)),
+                        ),
+                        title: Text(customer.name, style: const TextStyle(fontWeight: .w600)),
                         subtitle: Text('${customer.invoiceCount} hóa đơn'),
                         trailing: Text(
                           customer.total.asMoney,
@@ -111,12 +136,12 @@ class _Section extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Card(
     child: Padding(
-      padding: const .all(16),
+      padding: const .all(20),
       child: Column(
         crossAxisAlignment: .stretch,
         spacing: 16,
         children: [
-          Text(title, style: Theme.of(context).textTheme.titleMedium),
+          Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: .w700)),
           child,
         ],
       ),

@@ -11,7 +11,7 @@ class AppColumn<T> {
 }
 
 /// Nội dung một dòng dữ liệu khi hiện dạng thẻ trên điện thoại.
-typedef CardContent = ({Widget title, Widget subtitle});
+typedef CardContent = ({Widget? leading, Widget title, Widget subtitle});
 
 /// Danh sách dữ liệu dùng chung, có sẵn nút sửa/xóa: website hiện bảng, điện thoại hiện thẻ.
 class AppDataView<T> extends StatelessWidget {
@@ -40,7 +40,13 @@ class AppDataView<T> extends StatelessWidget {
       return Card(
         child: Padding(
           padding: const .all(48),
-          child: Center(child: Text(emptyText)),
+          child: Column(
+            spacing: 12,
+            children: [
+              Icon(Icons.inbox_outlined, size: 40, color: Theme.of(context).colorScheme.primary),
+              Text(emptyText, textAlign: .center),
+            ],
+          ),
         ),
       );
     }
@@ -48,15 +54,16 @@ class AppDataView<T> extends StatelessWidget {
   }
 
   Widget _buildCards(BuildContext context) => Column(
-    spacing: 8,
+    spacing: 10,
     children: [for (final item in items) _buildCard(item, Theme.of(context).colorScheme)],
   );
 
   Widget _buildCard(T item, ColorScheme colors) {
-    final (:title, :subtitle) = card(item);
+    final (:leading, :title, :subtitle) = card(item);
     return Card(
       child: ListTile(
-        contentPadding: const .only(left: 16, right: 4),
+        contentPadding: const .fromLTRB(14, 4, 4, 4),
+        leading: leading,
         onTap: switch (onTap) {
           null => null,
           final onTap => () => onTap(item),
@@ -78,8 +85,8 @@ class AppDataView<T> extends StatelessWidget {
             constraints: BoxConstraints(minWidth: constraints.maxWidth),
             child: DataTable(
               showCheckboxColumn: false,
-              headingRowColor: WidgetStatePropertyAll(colors.surfaceContainerLow),
-              headingTextStyle: Theme.of(context).textTheme.titleSmall,
+              headingTextStyle: Theme.of(context).textTheme.labelLarge
+                  ?.copyWith(color: colors.onSurfaceVariant),
               columns: [
                 for (final column in columns)
                   DataColumn(label: Text(column.label), numeric: column.numeric),
@@ -109,12 +116,23 @@ class AppDataView<T> extends StatelessWidget {
     children: [
       IconButton(
         tooltip: 'Sửa',
+        color: colors.onSurfaceVariant,
         icon: const Icon(Icons.edit_outlined, size: 20),
         onPressed: () => onEdit(item),
       ),
       IconButton(
         tooltip: 'Xóa',
-        color: colors.error,
+        // Màu đỏ chỉ hiện khi rê chuột hoặc nhấn, để danh sách đỡ rối
+        style: ButtonStyle(
+          foregroundColor: WidgetStateProperty.resolveWith(
+            (states) =>
+                states.any(
+                  const {WidgetState.hovered, WidgetState.pressed, WidgetState.focused}.contains,
+                )
+                ? colors.error
+                : colors.onSurfaceVariant,
+          ),
+        ),
         icon: const Icon(Icons.delete_outline, size: 20),
         onPressed: () => onDelete(item),
       ),

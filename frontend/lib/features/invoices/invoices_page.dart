@@ -82,8 +82,18 @@ class _InvoicesPageState extends State<InvoicesPage> {
       children: [
         if (_model.state case Loaded(data: (:final summary, customer: _, invoices: _)))
           StatCards([
-            (label: 'Số hóa đơn', value: '${summary.count}'),
-            (label: 'Tổng tiền', value: summary.total.asMoney),
+            (
+              label: 'Số hóa đơn',
+              value: '${summary.count}',
+              icon: Icons.receipt_long_outlined,
+              tone: .plain,
+            ),
+            (
+              label: 'Tổng tiền',
+              value: summary.total.asMoney,
+              icon: Icons.payments_outlined,
+              tone: .brand,
+            ),
           ]),
         InvoiceSearchBar(key: const ValueKey('search'), onChanged: _model.search),
         LoadView(
@@ -95,6 +105,7 @@ class _InvoicesPageState extends State<InvoicesPage> {
             onEdit: _edit,
             onDelete: _delete,
             card: (i) => (
+              leading: null,
               title: Text(i.total.asMoney, style: const TextStyle(fontWeight: .w600)),
               subtitle: Column(
                 crossAxisAlignment: .start,
@@ -107,7 +118,11 @@ class _InvoicesPageState extends State<InvoicesPage> {
               AppColumn('Ngày tạo', (i) => Text(i.created.asDate)),
               AppColumn('Thanh toán', (i) => Text(i.payment)),
               AppColumn('Trạng thái', (i) => _buildStatus(i)),
-              AppColumn('Tổng tiền', (i) => Text(i.total.asMoney), numeric: true),
+              AppColumn(
+                'Tổng tiền',
+                (i) => Text(i.total.asMoney, style: const TextStyle(fontWeight: .w600)),
+                numeric: true,
+              ),
             ],
           ),
         ),

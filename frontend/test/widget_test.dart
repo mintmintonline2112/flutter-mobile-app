@@ -7,8 +7,11 @@ import 'package:frontend/core/theme.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   testWidgets('Điện thoại hiện thẻ, xoay ngang vẫn giữ nội dung tìm kiếm', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 844);
@@ -147,5 +150,10 @@ void main() {
     await tester.tap(find.byTooltip('Chế độ tối'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Chế độ sáng'), findsOneWidget);
+
+    // Mở lại app vẫn nhớ chế độ đã chọn
+    themeMode.value = .system;
+    await loadThemeMode();
+    expect(themeMode.value, ThemeMode.dark);
   });
 }
